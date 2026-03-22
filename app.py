@@ -4,14 +4,23 @@ import uuid
 import time
 import hashlib
 import requests
+import configparser
 from datetime import datetime
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from flask import Flask, render_template, request, jsonify, send_from_directory, send_file
 from bs4 import BeautifulSoup
-from gtts import gTTS
 import anthropic
 import re
 import zipfile
 import io
+
+# Load config
+config = configparser.ConfigParser()
+config.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.ini"))
+TTS_ENGINE = config.get("tts", "engine", fallback="gtts")
 
 app = Flask(__name__)
 
@@ -118,15 +127,90 @@ Return ONLY valid JSON, nothing else.""",
         return None, None
 
 
+def _audio_ext():
+    """Return the file extension used by the configured TTS engine."""
+    return "mp3" if TTS_ENGINE == "gtts" else "wav"
+
+
+def _generate_gtts(text, filepath):
+    from gtts import gTTS
+    tts = gTTS(text=text, lang="en", slow=False)
+    tts.save(filepath)
+
+
+def _generate_qwen3_api(text, filepath):
+    import dashscope
+    from urllib.request import urlopen
+
+    voice = config.get("qwen3_api", "voice", fallback="Cherry")
+    model = config.get("qwen3_api", "model", fallback="qwen3-tts-flash")
+    language = config.get("qwen3_api", "language", fallback="English")
+
+    dashscope.base_http_api_url = "https://dashscope-intl.aliyuncs.com/api/v1"
+    response = dashscope.audio.qwen_tts.SpeechSynthesizer.call(
+        model=model,
+        api_key=os.getenv("DASHSCOPE_API_KEY"),
+        text=text,
+        voice=voice,
+        stream=False,
+        format="wav",
+    )
+
+    print(f"Qwen3-TTS response status: {response.status_code}")
+    print(f"Qwen3-TTS response output: {response.output}")
+
+    if response.status_code != 200:
+        raise RuntimeError(f"Qwen3-TTS API error {response.status_code}: {getattr(response, 'message', response)}")
+
+    audio_url = response.output.audio.url
+    if not audio_url:
+        raise RuntimeError(f"Qwen3-TTS returned no audio URL. Full output: {response.output}")
+
+    with urlopen(audio_url) as audio_response:
+        with open(filepath, "wb") as f:
+            f.write(audio_response.read())
+
+
+def _generate_qwen3_local(text, filepath):
+    import torch
+    import soundfile as sf
+    from qwen_tts import Qwen3TTSModel
+
+    model_path = config.get("qwen3_local", "model_path", fallback="Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice")
+    voice = config.get("qwen3_local", "voice", fallback="Ryan")
+
+    # Pick the best available device
+    if torch.cuda.is_available():
+        device = "cuda:0"
+        dtype = torch.bfloat16
+    elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+        device = "mps"
+        dtype = torch.float32
+    else:
+        device = "cpu"
+        dtype = torch.float32
+
+    model = Qwen3TTSModel.from_pretrained(model_path, device_map=device, dtype=dtype)
+    wavs, sr = model.generate_custom_voice(text=text, language="English", speaker=voice)
+    sf.write(filepath, wavs[0], sr)
+
+
 def generate_audio(text, article_id):
-    """Generate MP3 audio from text using gTTS."""
-    filepath = os.path.join(AUDIO_DIR, f"{article_id}.mp3")
+    """Generate audio from text using the engine set in config.ini."""
+    ext = _audio_ext()
+    filepath = os.path.join(AUDIO_DIR, f"{article_id}.{ext}")
     if os.path.exists(filepath):
         return filepath
 
-    # Split long text into chunks for gTTS (it has limits)
-    tts = gTTS(text=text, lang="en", slow=False)
-    tts.save(filepath)
+    if TTS_ENGINE == "gtts":
+        _generate_gtts(text, filepath)
+    elif TTS_ENGINE == "qwen3_api":
+        _generate_qwen3_api(text, filepath)
+    elif TTS_ENGINE == "qwen3_local":
+        _generate_qwen3_local(text, filepath)
+    else:
+        raise ValueError(f"Unknown TTS engine '{TTS_ENGINE}'. Valid options: gtts, qwen3_api, qwen3_local")
+
     return filepath
 
 
@@ -175,7 +259,7 @@ def add_article():
         full_text = f"{title}. \n\n {body}"
         audio_path = generate_audio(full_text, article_id)
 
-        # Get audio duration estimate (~150 words per minute for gTTS)
+        # Get audio duration estimate (~150 words per minute)
         word_count = len(full_text.split())
         duration_seconds = int((word_count / 150) * 60)
 
@@ -186,7 +270,7 @@ def add_article():
             "body_preview": body[:200] + "..." if len(body) > 200 else body,
             "word_count": word_count,
             "duration_seconds": duration_seconds,
-            "audio_file": f"{article_id}.mp3",
+            "audio_file": f"{article_id}.{_audio_ext()}",
             "added_at": datetime.now().isoformat(),
             "status": "ready",
         }
@@ -208,7 +292,7 @@ def delete_article(article_id):
     save_articles(articles)
 
     # Remove audio file
-    audio_path = os.path.join(AUDIO_DIR, f"{article_id}.mp3")
+    audio_path = os.path.join(AUDIO_DIR, f"{article_id}.{_audio_ext()}")
     if os.path.exists(audio_path):
         os.remove(audio_path)
 

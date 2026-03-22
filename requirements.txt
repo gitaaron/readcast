@@ -1,5 +1,12 @@
 flask>=3.0
 requests>=2.31
 beautifulsoup4>=4.12
-gtts>=2.4
 anthropic>=0.40
+python-dotenv>=1.0
+
+# TTS engine dependencies — install only what you need based on config.ini [tts] engine setting:
+#   engine = gtts        -> pip install gtts
+#   engine = qwen3_api   -> pip install dashscope>=1.24.6
+#   engine = qwen3_local -> pip install torch qwen-tts soundfile
+gtts>=2.4
+dashscope>=1.24.6

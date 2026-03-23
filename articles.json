@@ -130,5 +130,16 @@
     "audio_file": "f4575a10.mp3",
     "added_at": "2026-03-16T11:15:17.618616",
     "status": "ready"
+  },
+  {
+    "id": "6b7dafa4",
+    "title": "I Made My AI Cold-Call Another AI \u2014 Neither Knew",
+    "url": "https://www.leekwen.com/ai_calling_ai_blog.php",
+    "body_preview": "8 calls. ~$8. And the results are worse than you think.\n\nThis morning, I built an AI voice agent in about five minutes on ElevenLabs \u2014 I'll call her Jill \u2014 and pointed her at a phone number belonging ...",
+    "word_count": 1961,
+    "duration_seconds": 784,
+    "audio_file": "6b7dafa4.mp3",
+    "added_at": "2026-03-23T09:25:45.001788",
+    "status": "ready"
   }
 ]

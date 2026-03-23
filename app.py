@@ -222,7 +222,8 @@ def index():
 @app.route("/api/articles", methods=["GET"])
 def get_articles():
     articles = load_articles()
-    return jsonify(articles)
+    sorted_articles = sorted(articles, key=lambda a: a.get('added_at', ''), reverse=True)
+    return jsonify(sorted_articles)
 
 
 @app.route("/api/articles", methods=["POST"])

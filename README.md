@@ -15,54 +15,53 @@ A mobile-friendly web app that converts articles into podcast-style audio. Paste
 ### 1. Prerequisites
 
 - **Python 3.9+**
-- **Anthropic API key** — for article extraction ([get one here](https://console.anthropic.com/))
-- **TTS engine dependency** — see [Choosing a TTS Engine](#choosing-a-tts-engine) below
+- **Anthropic API key** ([get one here](https://console.anthropic.com/))
+- **TTS engine dependency** — see [Choosing a TTS Engine](#choosing-a-tts-engine)
 
-### 2. Install
+### 2. Choose your TTS engine
 
-```bash
-cd readcast
-
-# Create a virtual environment
-python3 -m venv venv
-
-# Activate it
-source venv/bin/activate        # macOS/Linux
-# venv\Scripts\activate          # Windows
-
-# Now install cleanly
-pip install -r requirements.txt
-```
-
-### 3. Configure TTS engine
-
-Open `config.ini` and set `engine` under `[tts]`:
+Open `config.ini` and set the `engine` value under `[tts]`:
 
 ```ini
 [tts]
-engine = qwen3_api   # Options: gtts | qwen3_api | qwen3_local
+engine = gtts        # Options: gtts | qwen3_api | qwen3_local
 ```
 
-See [Choosing a TTS Engine](#choosing-a-tts-engine) for details on each option.
+See [Choosing a TTS Engine](#choosing-a-tts-engine) for details.
 
-### 4. Set your API keys
+### 3. Install
 
-Create a `.env` file in the project root:
+```bash
+./install.sh
+```
+
+This will:
+- Verify Python 3.9+
+- Create a virtual environment at `./venv`
+- Install only the dependencies required for your chosen TTS engine
+- Tell you which API keys to put in `.env`
+
+### 4. Create `.env`
+
+`install.sh` will tell you exactly what's needed. At minimum:
 
 ```
 ANTHROPIC_API_KEY=sk-ant-...
+```
 
-# Only needed if engine = qwen3_api
+If using `qwen3_api`, also add:
+
+```
 DASHSCOPE_API_KEY=sk-...
 ```
 
 ### 5. Run
 
 ```bash
-python app.py
+./run.sh
 ```
 
-Open **http://localhost:5023** on your phone or browser.
+Open **http://localhost:5023** in your browser or on your phone.
 
 ---
 
@@ -139,7 +138,7 @@ Available English voices: `Ryan`, `Aiden`
 readcast/
 ├── app.py              # Flask backend (API + routes)
 ├── config.ini          # TTS engine configuration
-├── requirements.txt    # Python dependencies
+├── requirements-base.txt  # Core Python dependencies (TTS deps installed by install.sh)
 ├── .env                # API keys (create this yourself)
 ├── articles.json       # Article metadata (auto-created)
 ├── audio_files/        # Generated audio files (auto-created)

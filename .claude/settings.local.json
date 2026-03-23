@@ -3,7 +3,11 @@
     "allow": [
       "WebSearch",
       "WebFetch(domain:www.alibabacloud.com)",
-      "WebFetch(domain:github.com)"
+      "WebFetch(domain:github.com)",
+      "Bash(chmod +x /Users/asurty/PProject/readcast/install.sh /Users/asurty/PProject/readcast/run.sh')",
+      "Bash(bash ./install.sh 2>&1)",
+      "Read(//opt/homebrew/Cellar/python@3.13/3.13.4/Frameworks/Python.framework/Versions/3.13/bin/**)",
+      "Bash(bash install.sh 2>&1)"
     ],
     "deny": [],
     "ask": []
